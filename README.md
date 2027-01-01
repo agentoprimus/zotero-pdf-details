@@ -4,6 +4,8 @@ Writes title, authors, year and DOI from Zotero into the PDF files themselves. E
 
 ![The window: each PDF with what is in it now and what Zotero knows](docs/window.png)
 
+More pictures and text: [agentoprimus.github.io/zotero-pdf-details.html](https://agentoprimus.github.io/zotero-pdf-details.html)
+
 ## Install
 
 1. Download `pdf-details-….xpi` from the [latest release](https://github.com/agentoprimus/zotero-pdf-details/releases/latest). In Firefox, right-click the file and choose *Save Link As*, because Firefox would otherwise try to install it itself.
