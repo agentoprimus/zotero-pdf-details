@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" windowtype="pdf-details" lang="en">
+<head>
+	<meta charset="utf-8"/>
+	<title>Write Details into PDF</title>
+	<link rel="stylesheet" href="chrome://pdf-details/content/window.css"/>
+	<script src="chrome://zotero/content/include.js"></script>
+	<script type="module" src="chrome://pdf-details/content/window.mjs"></script>
+</head>
+<body>
+	<header>
+		<p id="intro">Title, authors, year and DOI go from Zotero into the PDF files. The pages are not changed, and you can take it back.</p>
+		<p id="sync" hidden="hidden"></p>
+	</header>
+	<main><table><thead><tr><th class="check"><input type="checkbox" id="all" aria-label="Select all files" checked="checked"/></th><th>File</th><th>In the PDF now</th><th>From Zotero</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></main>
+	<footer><span id="count" role="status">Reading the files…</span><button type="button" id="undo" disabled="disabled">Undo in selected</button><button type="button" id="write" class="primary" disabled="disabled">Write into PDFs</button></footer>
+</body>
+</html>
