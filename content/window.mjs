@@ -1,10 +1,11 @@
 /* global Zotero, IOUtils, PathUtils */
 /* The window: one row per PDF with what is in it now and what Zotero knows. */
 import { plan, originalLength } from './core.mjs';
+import { copyLabels } from './labels.mjs';
 
 const $ = (id) => document.getElementById(id), dom = { DOMParser, XMLSerializer };
 const rows = []; let busy = false;
-const MAX = 300_000_000, locks = (Zotero.PDFDetailsInUse ??= new Set()); // files that a window is writing now
+const MAX = 300_000_000, OURS = 5_000_000 /* room for what we add ourselves: a file just below the limit must not lose its Undo */, locks = (Zotero.PDFDetailsInUse ??= new Set()); // files that a window is writing now
 let closing = false;
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 const size = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : n < 1e9 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB` : `${(n / 1e9).toFixed(1)} GB`);
@@ -37,8 +38,8 @@ async function look(r) {
 		const f = Zotero.File.pathToFile(r.path); f.normalize(); r.path = f.path; // where a link leads to
 		if (!f.isWritable()) throw new Error('The file is write-protected.');
 		const twin = rows.slice(0, rows.indexOf(r)).find((x) => x.path === r.path); if (twin) { r.path = ''; throw new Error('The same file is already in this list.'); }
-		const st = await IOUtils.stat(r.path); if (st.size > MAX) throw new Error('The file is larger than 300 MB.');
-		const b = await IOUtils.read(r.path); r.size = b.length; r.canUndo = await originalLength(b) >= 0;
+		const st = await IOUtils.stat(r.path); if (st.size > MAX + OURS) throw new Error('The file is larger than 300 MB.');
+		const b = await IOUtils.read(r.path); r.size = b.length; r.canUndo = await originalLength(b) >= 0; if (b.length > MAX && !r.canUndo) throw new Error('The file is larger than 300 MB.');
 		r.want = details(r.parent); const p = await plan(b, r.want, dom); r.before = p.before; r.canUndo = p.undo >= 0; r.plan = { same: p.same }; // the bytes are made again when writing
 	} catch (e) { r.problem = e.message || String(e); if (!e.code && !(e.constructor?.name === 'Error')) Zotero.logError(e); }
 }
@@ -47,29 +48,33 @@ const pause = () => new Promise((r) => setTimeout(r));
 /** Compares in pieces, so that Zotero does not stand still. */
 async function equal(a, b) { if (a.length !== b.length) return false; for (let i = 0; i < a.length;) { const end = Math.min(a.length, i + (1 << 23)); for (; i < end; i++) if (a[i] !== b[i]) return false; await pause(); } return true; }
 
-/** Puts new content in place of the file in one step; the old file stays until the new one is complete. */
+/** Puts new content in place of the file in one step; the old file stays until the new one is complete. Gives the system's labels that could not be kept. */
 async function put(path, b, old) {
 	const st = await IOUtils.stat(path); if (!(await equal(await IOUtils.read(path), old))) throw new Error('The file was changed meanwhile, please try again.');
 	const tmp = PathUtils.join(PathUtils.parent(path), `pdf-details-${Zotero.Utilities.randomString(8)}.tmp`);
 	try {
-		await IOUtils.write(tmp, b, { flush: true }).catch((e) => { Zotero.logError(e); throw new Error(/NO_DEVICE_SPACE|DISK_FULL/.test(e.message) ? 'The disk is full.' : 'Zotero may not write into the folder of this file.'); });
+		const create = async () => Zotero.File.pathToFile(tmp).create(Ci.nsIFile.NORMAL_FILE_TYPE, 0o600); // nobody else may read it before it has the rights of the old one
+		await create().then(() => IOUtils.write(tmp, b, { flush: true })).catch((e) => { Zotero.logError(e); throw new Error(/NO_DEVICE_SPACE|DISK_FULL/.test(e.message) ? 'The disk is full.' : 'Zotero may not write into the folder of this file.'); });
 		if (!(await equal(await IOUtils.read(tmp), b))) throw new Error('The disk did not store the file correctly.');
 		if (st.permissions !== undefined) await IOUtils.setPermissions(tmp, st.permissions, false).catch(() => {});
+		const lost = copyLabels(path, tmp);
 		const last = await IOUtils.stat(path); if (last.size !== st.size || last.lastModified !== st.lastModified) throw new Error('The file was changed meanwhile, please try again.');
+		if (!Zotero.File.pathToFile(path).isWritable()) throw new Error('The file is write-protected.'); // since the preview; moving a file over it would not mind
 		await IOUtils.move(tmp, path).catch((e) => { Zotero.logError(e); throw new Error('The file is in use by another program. Close it there and try again.'); });
+		return lost;
 	} finally { await IOUtils.remove(tmp, { ignoreAbsent: true }).catch(() => {}); }
 }
 
 async function change(r, undo) {
 	if (locks.has(r.path)) throw new Error('Another window of this plugin is writing this file.');
-	locks.add(r.path);
+	locks.add(r.path); let lost = [];
 	try {
 		const b = await IOUtils.read(r.path);
-		if (undo) { const n = await originalLength(b); if (n < 0) throw new Error('There is nothing of ours to undo in this file.'); await put(r.path, b.subarray(0, n), b); } else {
-			const p = await plan(b, r.want, dom); if (!p.same) await put(r.path, await p.add(), b);
+		if (undo) { const n = await originalLength(b); if (n < 0) throw new Error('There is nothing of ours to undo in this file.'); lost = await put(r.path, b.subarray(0, n), b); } else {
+			const p = await plan(b, r.want, dom); if (!p.same) lost = await put(r.path, await p.add(), b);
 		}
 	} finally { locks.delete(r.path); }
-	r.done = undo ? 'Undone' : 'Written';
+	r.done = (undo ? 'Undone' : 'Written') + (lost.length ? ', but tags or comments of your file manager may be lost' : '');
 	await Zotero.Sync.Storage.Local.checkForUpdatedFiles?.(r.att.libraryID, [r.att.id])?.catch((e) => Zotero.logError(e));
 }
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "PDF Details",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Writes title, authors, year and DOI from Zotero into the PDF files themselves, with a preview and undo.",
   "author": "Agent Oprimus",
   "homepage_url": "https://github.com/agentoprimus/zotero-pdf-details",

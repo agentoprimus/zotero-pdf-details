@@ -22,7 +22,7 @@ Select one or more items, right-click and choose **Write Details into PDF…**. 
 
 ## What happens to the file
 
-The details are added to the end of the file, the way the PDF format provides for changes. Not one byte of the old file is altered, and pages, text and annotations stay as they are. Before the file is replaced, the new one is read back and checked.
+The details are added to the end of the file, the way the PDF format provides for changes. Not one byte of the old file is altered, and pages, text and annotations stay as they are. Before the file is replaced, the new one is read back and checked. Finder tags and comments on the Mac, and tags of file managers on Linux, are carried over.
 
 These files are skipped, and the window says why: files with a digital signature, protected (encrypted) files, write-protected files, files with a damaged structure, and files over 300 MB.
 
@@ -32,6 +32,7 @@ These files are skipped, and the window says why: files with a digital signature
 - Zotero's own annotations are not in the PDF but in Zotero, and are not touched.
 - PDFs that have no item above them in Zotero are skipped, because there is nothing to write.
 - A PDF that was prepared for "fast web view" loses that property. It matters only for reading it from a web server while it loads.
+- If a PDF has a second name through a hard link, only the name that Zotero knows gets the new file. Symbolic links are fine.
 - Nothing leaves your computer. Zotero looks for plugin updates on GitHub.
 - The window is in English.
 
@@ -39,8 +40,10 @@ These files are skipped, and the window says why: files with a digital signature
 
 - The part that writes into PDFs: with the 1,136 test files of Mozilla's PDF viewer, many of them broken on purpose. 144 were refused and 992 written. Compared with the program poppler, 982 of those show the same pages and text as before. The other 10 can't be compared, because poppler doesn't show the original properly either.
 - Undo: exact in every one of these files we tried it on (987).
+- Every object of the PDF, compared before and after with the program qpdf, in 2,724 written files: none changed apart from the details.
+- The tests themselves: 68 faults were planted in copies of the plugin, one at a time, and the tests notice every one.
 - PDF/A files (for archives): 14 of those files say they are PDF/A. The official checker veraPDF finds no new fault in any of them afterwards, and the 8 valid ones stay valid.
-- The window: in the real Zotero 11.0.1 on Windows, macOS and Linux, and 10.0.12 on Linux. That includes a PDF that is open in another program, a write-protected folder, and closing the window in the middle of a 90 MB file.
+- The window: in the real Zotero 11.0.1 on Windows, macOS and Linux, and 10.0.12 on Linux. That includes a PDF that is open in another program, a write-protected folder, real Finder tags on a Mac, and closing the window in the middle of a 90 MB file.
 
 ## About
 
